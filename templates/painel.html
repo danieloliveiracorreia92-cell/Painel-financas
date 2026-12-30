@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Painel de finanças</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+</head>
+<body>
+
+  <header class="barra">
+    <strong>Painel de finanças</strong>
+    <div class="usuario">
+      <span>{{ email }}</span>
+      <form method="post" action="/sair">
+        <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+        <button type="submit">Sair</button>
+      </form>
+    </div>
+  </header>
+
+  <main class="conteudo">
+
+    {% for mensagem in get_flashed_messages() %}
+    <p class="aviso" role="alert">{{ mensagem }}</p>
+    {% endfor %}
+
+    <div class="topo-conteudo">
+      <h1>Resumo de {{ mes|mes_br }}</h1>
+      <form class="filtro" method="get" action="/painel">
+        <label for="mes">Mês</label>
+        <select id="mes" name="mes" onchange="this.form.submit()">
+          {% for m in meses %}
+          <option value="{{ m }}" {% if m == mes %}selected{% endif %}>{{ m|mes_br }}</option>
+          {% endfor %}
+        </select>
+      </form>
+    </div>
+
+    <section class="cartoes">
+      <div class="cartao">
+        <small>Entradas</small>
+        <div class="valor verde">{{ entradas|reais }}</div>
+      </div>
+      <div class="cartao">
+        <small>Despesas fixas</small>
+        <div class="valor vermelho">{{ fixas|reais }}</div>
+      </div>
+      <div class="cartao">
+        <small>Despesas variáveis</small>
+        <div class="valor vermelho">{{ variaveis|reais }}</div>
+      </div>
+      <div class="cartao">
+        <small>Saldo do mês</small>
+        <div class="valor {{ 'vermelho' if saldo < 0 else 'verde' }}">{{ saldo|reais }}</div>
+      </div>
+      <div class="cartao">
+        <small>Maior gasto</small>
+        {% if maior %}
+        <div class="valor vermelho">{{ maior['centavos']|reais }}</div>
+        <p class="detalhe">{{ maior['descricao'] }}</p>
+        {% else %}
+        <div class="valor">-</div>
+        {% endif %}
+      </div>
+    </section>
+
+    <section class="grade">
+      <div class="cartao">
+        <h3>Novo lançamento</h3>
+        <form method="post" action="/lancar">
+          <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+
+          <label for="tipo">Tipo</label>
+          <select id="tipo" name="tipo">
+            {% for chave, nome in tipos.items() %}
+            <option value="{{ chave }}">{{ nome }}</option>
+            {% endfor %}
+          </select>
+
+          <label for="descricao">Descrição</label>
+          <input type="text" id="descricao" name="descricao" maxlength="100" placeholder="Ex: Salário" required>
+
+          <label for="valor">Valor total</label>
+          <input type="number" id="valor" name="valor" step="0.01" min="0.01" placeholder="0,00" required>
+
+          <label for="data">Data</label>
+          <input type="date" id="data" name="data" value="{{ hoje }}" required>
+
+          <label for="parcelas">Parcelas</label>
+          <input type="number" id="parcelas" name="parcelas" min="1" max="60" value="1" required>
+          <p class="detalhe" id="previa"></p>
+
+          <button class="botao" type="submit">Adicionar</button>
+        </form>
+      </div>
+
+      <div class="cartao">
+        <h3>Distribuição do mês</h3>
+        {% if entradas or fixas or variaveis %}
+        <div class="grafico"><canvas id="grafico"></canvas></div>
+        {% else %}
+        <p class="vazio">Sem dados para o gráfico.</p>
+        {% endif %}
+      </div>
+    </section>
+
+    <section class="cartao">
+      <h3>Lançamentos do mês</h3>
+      {% if lancamentos %}
+      <input type="search" id="busca" placeholder="Pesquisar lançamento" aria-label="Pesquisar lançamento">
+      <table>
+        <tr><th>Data</th><th>Tipo</th><th>Descrição</th><th>Valor</th><th></th></tr>
+        {% for l in lancamentos %}
+        <tr>
+          <td>{{ l['data']|data_br }}</td>
+          <td><span class="selo {{ l['tipo'] }}">{{ tipos[l['tipo']] }}</span></td>
+          <td>{{ l['descricao'] }}</td>
+          <td>{{ l['centavos']|reais }}</td>
+          <td>
+            <form method="post" action="/apagar/{{ l['id'] }}" onsubmit="return confirm('Apagar este lançamento?')">
+              <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+              <input type="hidden" name="mes" value="{{ mes }}">
+              <button class="apagar" type="submit">Apagar</button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </table>
+      {% else %}
+      <p class="vazio">Nenhum lançamento neste mês.</p>
+      {% endif %}
+    </section>
+  </main>
+
+  <script>
+    const tela = document.getElementById('grafico');
+    if (tela && window.Chart) {
+      new Chart(tela, {
+        type: 'doughnut',
+        data: {
+          labels: ['Despesas fixas', 'Despesas variáveis', 'Saldo'],
+          datasets: [{
+            data: [{{ fixas / 100 }}, {{ variaveis / 100 }}, {{ [saldo, 0]|max / 100 }}],
+            backgroundColor: ['#ff6b5e', '#ffb454', '#3ddc84'],
+            borderColor: '#18211c'
+          }]
+        },
+        options: {
+          maintainAspectRatio: false,
+          plugins: { legend: { labels: { color: '#e9f0eb' } } }
+        }
+      });
+    }
+  </script>
+  <script src="{{ url_for('static', filename='painel.js') }}"></script>
+
+</body>
+</html>
