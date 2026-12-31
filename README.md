@@ -44,9 +44,7 @@ python app.py
 
 Acesse http://127.0.0.1:5000
 
-Para as sessões continuarem válidas após reiniciar o servidor, defina a variável de ambiente `SECRET_KEY`.
 
-> O arquivo `app.py` está com `debug=True`, apenas para desenvolvimento. Desative antes de publicar.
 
 ## Estrutura
 
